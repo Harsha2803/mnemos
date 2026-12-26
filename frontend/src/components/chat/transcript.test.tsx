@@ -183,4 +183,88 @@ describe("the transcript", () => {
     // jsdom has no scrollIntoView; leave it that way for whoever runs next.
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
+
+  it("test_a_reader_who_scrolled_up_can_move_by_question", () => {
+    const messages: DisplayMessage[] = [
+      { id: "q-1", role: "user", content: "First question" },
+      { id: "a-1", role: "assistant", content: "First answer" },
+      { id: "q-2", role: "user", content: "Second question" },
+      { id: "a-2", role: "assistant", content: "Second answer" },
+      { id: "q-3", role: "user", content: "Third question" },
+    ];
+    const { container } = renderWithProviders(
+      <div className="overflow-y-auto">
+        <MessageList messages={messages} />
+      </div>,
+    );
+    const pane = container.querySelector(".overflow-y-auto") as HTMLElement;
+
+    // At the end of the conversation there is nothing to move between.
+    expect(screen.queryByRole("group", { name: "Move between questions" })).toBeNull();
+
+    // jsdom has no layout, so the geometry is stated: the pane's top edge is at
+    // 0, the first question is above it, the second is the one being read
+    // (resting at the edge) and the third is below.
+    const tops: Record<string, number> = { "message-q-1": -900, "message-q-2": 2, "message-q-3": 700 };
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this.id);
+    };
+    const realRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function rect(this: Element) {
+      return { ...realRect.call(this), top: tops[this.id] ?? 0 } as DOMRect;
+    };
+
+    Object.defineProperty(pane, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(pane, "clientHeight", { configurable: true, value: 400 });
+    pane.scrollTop = 900;
+    fireEvent.scroll(pane);
+
+    const group = screen.getByRole("group", { name: "Move between questions" });
+    expect(group).toBeInTheDocument();
+
+    act(() => screen.getByRole("button", { name: "Previous question" }).click());
+    act(() => screen.getByRole("button", { name: "Next question" }).click());
+    expect(scrolled).toEqual(["message-q-1", "message-q-3"]);
+
+    Element.prototype.getBoundingClientRect = realRect;
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("test_one_question_offers_nothing_to_move_between", () => {
+    const { container } = renderWithProviders(
+      <div className="overflow-y-auto">
+        <MessageList
+          messages={[
+            { id: "q-1", role: "user", content: "Only question" },
+            { id: "a-1", role: "assistant", content: "Only answer" },
+          ]}
+        />
+      </div>,
+    );
+    const pane = container.querySelector(".overflow-y-auto") as HTMLElement;
+    Object.defineProperty(pane, "scrollHeight", { configurable: true, value: 2000 });
+    Object.defineProperty(pane, "clientHeight", { configurable: true, value: 400 });
+    pane.scrollTop = 0;
+    fireEvent.scroll(pane);
+
+    expect(screen.queryByRole("group", { name: "Move between questions" })).toBeNull();
+  });
+
+  it("test_only_the_end_of_a_streaming_answer_carries_the_caret", () => {
+    const streaming: DisplayMessage = {
+      id: "a-1",
+      role: "assistant",
+      content: "First paragraph.\n\nSecond, still being written",
+      streaming: true,
+    };
+    const { rerender } = render(<MessageBubble message={streaming} />);
+    const paragraphs = () =>
+      Array.from(screen.getByRole("article", { name: "Answer from Mnemos" }).querySelectorAll("p.font-serif"));
+
+    expect(paragraphs().map((p) => p.classList.contains("streaming-caret"))).toEqual([false, true]);
+
+    rerender(<MessageBubble message={{ ...streaming, streaming: false }} />);
+    expect(paragraphs().some((p) => p.classList.contains("streaming-caret"))).toBe(false);
+  });
 });

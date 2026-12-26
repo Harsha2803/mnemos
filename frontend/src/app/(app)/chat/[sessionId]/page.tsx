@@ -282,6 +282,11 @@ export default function ChatSessionPage() {
   return (
     <div className="chat-session flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+        {/* How far through the conversation the reader is: a hairline pinned
+            to the top of the pane it measures (globals.css, `scroll-progress`). */}
+        <div aria-hidden="true" className="sticky top-0 z-10 h-0">
+          <span className="scroll-progress" />
+        </div>
         {isPending ? (
           // Shaped like what is coming: a query line, then paragraphs of text.
           <div className="flex flex-col gap-3 px-4 py-6 sm:px-6" role="status" aria-label="Loading the conversation">

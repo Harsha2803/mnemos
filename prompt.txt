@@ -5,7 +5,14 @@ Development moved to a Windows 11 laptop with no Docker and no WSL (TRACKER date
 (LF checkouts), makes the Makefile's venv paths platform-aware, and skips the symlink-escape
 test where the host cannot create symlinks. Without Docker only ruff, mypy, the frontend
 gate and the non-container backend tests run (339 passed, 3 skipped, 138 Docker errors);
-the POSIX Makefile branch was not re-run on Linux. The next task is unchanged, below.
+the POSIX Makefile branch was not re-run on Linux (CI on PR #43 then passed, and it merged).
+
+Also 2026-12-26, owner-requested: branch feat/ui-motion adds a motion and utility-scrolling
+layer on the unchanged 2026-10-22 look (TRACKER §5 has the brief and the evidence;
+DesignSystem §2.5 has the table of what each motion is for). 172 frontend tests pass and
+`next build` succeeds, but nothing behind sign-in was seen in a browser and docs/screens/
+was not regenerated: do both, on a machine with Chromium and the stack, before calling it
+done. The rest of the next task is unchanged, below.
 
 Current task update — 2026-10-22
 

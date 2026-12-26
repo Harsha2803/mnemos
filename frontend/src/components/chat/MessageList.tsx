@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, BookOpenText } from "lucide-react";
+import { ArrowDown, BookOpenText, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -24,6 +24,13 @@ export type MessageListProps = {
 const WIDE_TRANSCRIPT_PX = 736; // 46rem, the container query in MessageBubble
 /** "At the bottom" has a little give, so a reader a line short still follows. */
 const FOLLOW_SLACK_PX = 120;
+/** How far from the pane's top edge a question may rest and still be "here". */
+const QUESTION_SLACK_PX = 12;
+
+const QUESTION_JUMP_CLASSES = [
+  "hit-target inline-flex items-center justify-center text-label",
+  "transition-colors duration-150 ease-standard hover:bg-fill-secondary",
+].join(" ");
 
 /**
  * The conversation as a document, and how it scrolls.
@@ -49,8 +56,12 @@ export function MessageList({
 }: MessageListProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLElement | null>(null);
   const followTail = useRef(true);
   const [behind, setBehind] = useState(false);
+  // Scrolled up from the end, whether or not anything new has arrived: the
+  // reader is rereading, which is when moving by question is useful.
+  const [away, setAway] = useState(false);
   const [wide, setWide] = useState(true);
   const [announcement, setAnnouncement] = useState("");
   const wasStreaming = useRef<Set<string>>(new Set());
@@ -73,9 +84,11 @@ export function MessageList({
   useEffect(() => {
     const pane = scrollParent(rootRef.current);
     if (pane === null) return;
+    paneRef.current = pane;
     const onScroll = () => {
       followTail.current = pane.scrollHeight - pane.scrollTop - pane.clientHeight < FOLLOW_SLACK_PX;
       if (followTail.current) setBehind(false);
+      setAway(!followTail.current);
     };
     onScroll();
     pane.addEventListener("scroll", onScroll, { passive: true });
@@ -125,8 +138,43 @@ export function MessageList({
   function jumpToLatest(): void {
     followTail.current = true;
     setBehind(false);
+    setAway(false);
     bottomRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
   }
+
+  /**
+   * Move the view to the question before or after the one being read. A long
+   * conversation is a list of questions with answers hanging off them, and the
+   * question is the landmark a reader remembers — so that is the unit to move
+   * by, rather than a screenful. Past the last question, "next" is the end.
+   */
+  function jumpToQuestion(direction: "previous" | "next"): void {
+    const pane = paneRef.current;
+    const root = rootRef.current;
+    if (pane === null || root === null) return;
+    const paneTop = pane.getBoundingClientRect().top;
+    const questions = Array.from(root.querySelectorAll<HTMLElement>('[data-turn="question"]'));
+    // Where each question sits relative to the top of the pane. The slack
+    // stops a question already at the top from counting as "previous" (it
+    // rests a few pixels below the edge because of `scroll-mt`).
+    const placed = questions.map((question) => ({
+      question,
+      offset: question.getBoundingClientRect().top - paneTop,
+    }));
+    const target =
+      direction === "previous"
+        ? placed.filter(({ offset }) => offset < -QUESTION_SLACK_PX).at(-1)?.question
+        : placed.find(({ offset }) => offset > QUESTION_SLACK_PX * 2)?.question;
+    if (target === undefined) {
+      if (direction === "next") jumpToLatest();
+      else questions[0]?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      return;
+    }
+    target.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+
+  const questionCount = messages.filter((message) => message.role === "user").length;
+  const showQuestionJumps = away && questionCount > 1;
 
   const lastAnswerId = [...messages].reverse().find((m) => m.role === "assistant")?.id;
 
@@ -165,20 +213,48 @@ export function MessageList({
         </div>
       )}
       <div ref={bottomRef} />
-      {behind && (
-        <div className="pointer-events-none sticky bottom-3 mt-auto flex justify-center">
-          <button
-            type="button"
-            onClick={jumpToLatest}
-            className={[
-              "hit-target pointer-events-auto inline-flex items-center gap-2 rounded-full border border-separator",
-              "bg-bg-tertiary px-4 text-footnote font-semibold text-label shadow-md animate-fade-in-up",
-              "transition-colors duration-150 ease-standard hover:bg-fill-secondary",
-            ].join(" ")}
-          >
-            <ArrowDown className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            Jump to latest
-          </button>
+      {(behind || showQuestionJumps) && (
+        <div className="pointer-events-none sticky bottom-3 mt-auto flex items-center justify-center gap-2">
+          {showQuestionJumps && (
+            <div
+              role="group"
+              aria-label="Move between questions"
+              className="pointer-events-auto inline-flex overflow-hidden rounded-full border border-separator bg-bg-tertiary shadow-md animate-fade-in-up"
+            >
+              <button
+                type="button"
+                aria-label="Previous question"
+                title="Previous question"
+                onClick={() => jumpToQuestion("previous")}
+                className={`nudge-up ${QUESTION_JUMP_CLASSES}`}
+              >
+                <ChevronUp className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next question"
+                title="Next question"
+                onClick={() => jumpToQuestion("next")}
+                className={`nudge-down border-l border-separator ${QUESTION_JUMP_CLASSES}`}
+              >
+                <ChevronDown className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {behind && (
+            <button
+              type="button"
+              onClick={jumpToLatest}
+              className={[
+                "nudge-down hit-target pointer-events-auto inline-flex items-center gap-2 rounded-full border border-separator",
+                "bg-bg-tertiary px-4 text-footnote font-semibold text-label shadow-md animate-fade-in-up",
+                "transition-colors duration-150 ease-standard hover:bg-fill-secondary",
+              ].join(" ")}
+            >
+              <ArrowDown className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              Jump to latest
+            </button>
+          )}
         </div>
       )}
     </div>
