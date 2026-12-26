@@ -1629,6 +1629,10 @@ explicitly reopens scope — as happened for `C3` on 2026-08-22 (TRACKER §5).
   work.** This file holds the design and the milestone ledger; TRACKER holds the live
   next-task detail. A reader who trusts one and not the other is worse off than a reader
   who trusts neither.
+- **The repo is also developed on Windows without Docker (since 2026-12-26).** Text files
+  check out with LF everywhere (`.gitattributes`), and the Makefile picks `.venv/Scripts`
+  and `py -3.12` there. Only the non-container gates run on that machine; TRACKER's
+  2026-12-26 dated note lists what was and was not verified.
 - **Every branch gets a PR when it is created**, so no branch is lost track of. Push and
   open it as soon as the branch has its first commit, in draft if the work is unfinished.
 - **A completed task closes its repository lifecycle.** After verification and green CI,

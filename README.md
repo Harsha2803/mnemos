@@ -365,6 +365,12 @@ cd frontend && npm ci && npm run lint && npx tsc --noEmit && npm run test && npm
                                                    # 162 passed
 ```
 
+**On Windows without Docker** the venv lives in `.venv\Scripts`, and the Makefile accounts
+for that: `make install`, `make lint`, `make types`, `make test-fast` and the `web-*`
+targets work from PowerShell with Python 3.12 and Node 22 installed. Every backend test
+that needs Postgres or Redis errors without a Docker daemon, so only the non-container
+tests are meaningful there; `make help`, `wait` and `clean` need a POSIX shell.
+
 Critical-path browser coverage — auth, routed chat, RAG/citations, guarded NL2SQL, live
 connector ingestion, MCP approval, the Bundle inspector, conversation organization, and
 audit — runs against the full Compose stack. A separate deterministic layout suite covers

@@ -62,7 +62,13 @@ async def test_fetch_refuses_an_absolute_path(root: Path) -> None:
 
 async def test_fetch_refuses_a_symlink_that_resolves_outside_the_root(root: Path) -> None:
     escape = root / "escape.txt"
-    escape.symlink_to(root.parent / "outside.txt")
+    try:
+        escape.symlink_to(root.parent / "outside.txt")
+    except OSError as exc:
+        # Windows refuses to create a symlink without Developer Mode or an
+        # elevated shell (WinError 1314). That is the host declining to build
+        # the fixture, not the connector failing to refuse the escape.
+        pytest.skip(f"this host cannot create symlinks: {exc}")
 
     connector = LocalFsConnector(root=str(root))
 
