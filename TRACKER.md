@@ -16,6 +16,34 @@ below, §3). Not yet on the live demo: deploying needs the owner's yes (VM cost)
 deployment follow-ups. `B4`, `C1`, `C2` stay deliberately deferred.
 **Branch right now:** `main`. PRs #28 to #42 are merged (#42 is the revamp's last slice).
 
+> ### 2026-12-26 — developing on Windows without Docker (maintenance, not a milestone)
+>
+> The owner moved development to a Windows 11 laptop (8 GB RAM, no Docker, no WSL) with
+> Python 3.12.10 and Node 22.24.0. Three things did not survive the move and are fixed on
+> branch `chore/gitattributes-lf`; no product code, retrieval path or compile path changed,
+> so the README benchmark stands.
+> 1. **Line endings.** `core.autocrlf=true` checked `globals.css` out with CRLF, and
+>    `theme.test.tsx` matches it against patterns containing a literal `\n`, so one of the
+>    162 frontend tests failed. `.gitattributes` (`* text=auto eol=lf`) now fixes the
+>    checkout on every platform. Frontend: **162 passed**.
+> 2. **The Makefile.** It addressed the venv as `.venv/bin` and created it with `python3`.
+>    On Windows it is `.venv/Scripts`, created with `py -3.12`, and `cmd.exe` will not run a
+>    relative `../.venv/...` path, so the venv is addressed absolutely there (`BIN`,
+>    `SUBBIN`, `SYSPY`). `make lint`, `make types` and `make test-fast` were run on Windows
+>    with GNU Make 4.2.1; the POSIX branch is the old paths unchanged but **was not re-run on
+>    Linux in this session** — CI will be the first to exercise it. `help`, `wait` and `clean`
+>    still need a POSIX shell.
+> 3. **The symlink-escape test.** Windows refuses `symlink_to` without Developer Mode
+>    (WinError 1314), so `test_fetch_refuses_a_symlink_that_resolves_outside_the_root`
+>    failed building its fixture. It now skips with that reason when the host cannot create
+>    a symlink; on Linux and in CI it still runs.
+>
+> Without Docker, `make test-fast` gives **339 passed, 3 skipped, 138 errors** — every error
+> is a testcontainers fixture failing to reach a Docker daemon (§4 item 8 already records
+> that `test-fast` is not hermetic). `ruff` and `mypy --strict` (228 files) are clean. Not
+> verified on this machine: the full suite, `alembic check`, `next build`, the Compose stack
+> and every Playwright suite.
+
 > ### 2026-10-22 — UI revamp: a distinct identity (owner-authorized run, not a milestone)
 >
 > The owner's friends said the UI reads as a generic AI-generated app ("very
@@ -2938,6 +2966,7 @@ they do not expand the committed finish line.
 |---|---|
 | Repo | `/home/shreeharsha/Personal/Projects/Resume_001/mnemos` |
 | Python | 3.12.3, venv at `.venv` |
+| Windows laptop (since 2026-12-26) | `C:\Users\Harsha_2803\Work\mnemos`, Python 3.12.10 (`py -3.12`), Node 22.24.0, GNU Make 4.2.1 under `cmd.exe`, **no Docker and no WSL**. `make install`, `lint`, `types`, `test-fast` and the `web-*` targets work; anything that says `docker` does not. See the 2026-12-26 dated note |
 | Install | `make install` (from `backend/requirements-dev.lock`, hash-pinned; `make lock` / `make lock-upgrade` re-pin, needs uv) |
 | Stack up | `docker compose up -d` — ten long-running services including `web` and `demo-mcp`; no profile flag |
 | Schema report | `docker compose exec api mnemosctl db doctor` |

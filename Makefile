@@ -7,8 +7,23 @@
 # root-level package are gone rather than kept limping.
 
 VENV := .venv
-PY   := $(VENV)/bin/python
-PIP  := $(VENV)/bin/pip
+
+# The virtualenv's layout and the interpreter that creates it differ by platform.
+# On Windows the recipes run under cmd.exe, which will not execute a relative
+# `../.venv/...` path, so the venv is addressed absolutely there. BIN is the venv's
+# executables seen from the repo root; SUBBIN is the same directory seen from
+# ./backend. `help`, `wait` and `clean` still need a POSIX shell (Git Bash, WSL).
+ifeq ($(OS),Windows_NT)
+SYSPY  := py -3.12
+BIN    := $(CURDIR)/$(VENV)/Scripts
+SUBBIN := $(BIN)
+else
+SYSPY  := python3
+BIN    := $(VENV)/bin
+SUBBIN := ../$(VENV)/bin
+endif
+PY  := $(BIN)/python
+PIP := $(PY) -m pip
 
 .DEFAULT_GOAL := help
 .PHONY: help venv install install-neural lock lock-upgrade up wait down logs ps rebuild bootstrap demo-seed \
@@ -22,7 +37,7 @@ help: ## Show available targets
 # ------------------------------------------------------------------ python env
 
 venv: ## Create the virtualenv
-	python3 -m venv $(VENV)
+	$(SYSPY) -m venv $(VENV)
 
 install: venv ## Install the backend in editable mode with dev extras, from the lockfile
 	$(PIP) install -q --upgrade pip
@@ -114,21 +129,21 @@ check: ## Fail if the models and the migrations have drifted
 # push and the pull request will not be the place you find out.
 
 test: ## Full backend suite (needs Docker: testcontainers + a live Keycloak)
-	cd backend && ../$(VENV)/bin/python -m pytest
+	cd backend && $(SUBBIN)/python -m pytest
 
 test-fast: ## Backend suite minus the containerised suites
-	cd backend && ../$(VENV)/bin/python -m pytest \
+	cd backend && $(SUBBIN)/python -m pytest \
 	  --ignore=tests/test_tenant_isolation.py \
 	  --ignore=tests/test_bootstrap.py \
 	  --ignore=tests/test_session_store.py
 
 lint: ## Lint and format-check. _v1/ is quarantined until it is ported (A2/C4).
-	cd backend && ../$(VENV)/bin/ruff check . --exclude src/mnemos/_v1
-	cd backend && ../$(VENV)/bin/ruff format --check . \
+	cd backend && $(SUBBIN)/ruff check . --exclude src/mnemos/_v1
+	cd backend && $(SUBBIN)/ruff format --check . \
 	  --exclude src/mnemos/_v1 --exclude tests/test_invariants.py
 
 types: ## mypy --strict over the non-quarantined tree
-	cd backend && ../$(VENV)/bin/mypy --strict \
+	cd backend && $(SUBBIN)/mypy --strict \
 	  src/mnemos/core src/mnemos/features src/mnemos/entrypoints \
 	  src/mnemos/flows src/mnemos/platform
 
@@ -152,11 +167,11 @@ web-build: ## Lint, typecheck and production build — the frontend half of CI
 # and compiler paths. The JSON records this exact reproduction command.
 
 bench: ## Benchmark with the zero-download embedder
-	cd backend && ../$(VENV)/bin/python -m mnemos.features.context.benchmark \
+	cd backend && $(SUBBIN)/python -m mnemos.features.context.benchmark \
 	  --budgets 800,1500,3000 --json ../bench_results/hashing.json
 
 ask: ## Compile one question. Usage: make ask Q="your question"
-	cd backend && ../$(VENV)/bin/python -m mnemos._v1.cli ask "$(Q)" --explain
+	cd backend && $(SUBBIN)/python -m mnemos._v1.cli ask "$(Q)" --explain
 
 clean: ## Remove caches and local data
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .data

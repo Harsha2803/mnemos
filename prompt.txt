@@ -1,3 +1,12 @@
+Maintenance note — 2026-12-26
+
+Development moved to a Windows 11 laptop with no Docker and no WSL (TRACKER dated note
+"developing on Windows without Docker"). Branch chore/gitattributes-lf adds .gitattributes
+(LF checkouts), makes the Makefile's venv paths platform-aware, and skips the symlink-escape
+test where the host cannot create symlinks. Without Docker only ruff, mypy, the frontend
+gate and the non-container backend tests run (339 passed, 3 skipped, 138 Docker errors);
+the POSIX Makefile branch was not re-run on Linux. The next task is unchanged, below.
+
 Current task update — 2026-10-22
 
 Read TRACKER.md first. The owner-authorized UI revamp is complete and merged (PRs #36 to
