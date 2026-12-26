@@ -365,6 +365,9 @@ sits on the page casts one.
   --duration-fast:   150ms;  /* hover, focus, small state changes */
   --duration-normal: 250ms;  /* panels, sheets, disclosure */
   --duration-slow:   350ms;  /* full-screen transitions */
+  --duration-instant: 100ms; /* a press going down: felt, not watched */
+
+  --stagger-step: 30ms;      /* between one list row arriving and the next */
 }
 ```
 
@@ -372,6 +375,43 @@ Motion is **causal, not ornamental**: the inspector slides from the edge it live
 sidenote fades toward the numeral it belongs to; a disclosure opens from its own heading.
 Nothing bounces for personality. All of it is CSS transitions and keyframes on these
 tokens; there is no animation library (§5).
+
+**The motion layer (2026-12-26).** Every entry says what the motion is *for*; one that
+cannot fill that column does not ship. `motion.test.ts` holds the mechanical rules: a
+keyframe moves only `opacity`, `transform` or a `background-position`, and every duration
+is a token.
+
+| Where | Motion | What it says |
+|---|---|---|
+| Button (`.btn`) | Press scales to 0.97 in `--duration-instant`, settles back on `--ease-spring`; the focus ring eases out to its offset | The control took the press |
+| Filled button (`.btn-filled`) | Rises 1px with `--shadow-sm` on hover — only for a pointer that hovers | This is the one primary action here |
+| Arrow in a control (`.nudge-up`, `.nudge-down`) | Leans 2px the way the control goes | Where pressing it will take you |
+| Sheet (`.sheet-left`, `.sheet-right`) | Slides in from its own edge, leaves through it; the scrim fades | Where the panel lives |
+| Section content (`.animate-page-in`) | Settles up 4px on a change of *section* (not between two conversations) | You are somewhere else now |
+| List rows (`.list-row`) | Arrive in reading order, `--stagger-step` apart, the first eight only | These came as a set, top first |
+| Sidebar's current-section rule | Grows from its centre | Which section became current |
+| Loading shape (`.skeleton`) | One band of light crossing, in place of a pulse | Something is on its way, in this shape |
+| Streaming answer (`.streaming-caret`) | A stepped caret after the last word | It is still being written, and here |
+
+**Exits need their own keyframes.** Radix's `Presence` waits for an exit only when the
+animation *name* changes on close, so an entrance played in `reverse` is removed at once.
+Sheets, dialogs and popovers each close on a `*-out` keyframe for that reason; before
+2026-12-26 the dialog and popover rules reversed their entrance, which by that logic never
+played (not confirmed in a browser on the machine that made the change).
+
+**Utility scrolling** — each is a way to get somewhere, not a decoration:
+
+- **Reading progress** (`.scroll-progress`): a 2px accent hairline on the toolbar's edge,
+  and at the top of a conversation's pane, filled by a CSS scroll timeline. No scroll
+  listener; absent where timelines are unsupported; nothing on a pane too short to scroll.
+- **Back to top**: appears 600px down a long page, scrolls the content column to its
+  start and moves focus to the toolbar's first control, because the button itself
+  unmounts on arrival.
+- **Previous / next question** in a conversation: shown beside "Jump to latest" once the
+  reader has scrolled up and there is more than one question. The question is the
+  landmark a reader remembers, so it is the unit to move by.
+- **Thin scrollbars** (`.scrollbar-thin`) on the content column and the sidebar's
+  conversation list, as on the transcript.
 
 **`prefers-reduced-motion` is mandatory, not a nicety.** For some users motion is a
 vestibular trigger. Honour it globally, once:

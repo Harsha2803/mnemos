@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { PanelLeft, PanelRight, PanelRightOpen, X } from "lucide-react";
+import { ArrowUp, PanelLeft, PanelRight, PanelRightOpen, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -70,6 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const inspectorTrigger = useRef<HTMLButtonElement>(null);
   const inspectorReturnFocus = useRef<HTMLElement | null>(null);
   const previousSelection = useRef(selection);
+  const contentColumn = useRef<HTMLDivElement>(null);
 
   // An open conversation is chrome as much as it is prose (the composer, its
   // flow annotations, `SqlPanel`), so it gets the wider `measure-chat` column and
@@ -196,7 +197,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           that is a flex sibling of a separately scrolling pane is translucent
           over nothing, which is a blur filter costing frames for no effect. */}
       <div
-        className={`relative flex min-w-0 flex-1 flex-col ${isChatSession ? "overflow-hidden" : "overflow-y-auto"}`}
+        ref={contentColumn}
+        className={`relative flex min-w-0 flex-1 flex-col ${isChatSession ? "overflow-hidden" : "scrollbar-thin overflow-y-auto"}`}
       >
         <header className="workspace-toolbar material-chrome sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2 border-b border-separator px-3">
           <Button
@@ -231,6 +233,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               <PanelRight className="size-[18px]" strokeWidth={1.5} aria-hidden="true" />
             </Button>
           </div>
+          {/* How far down the page the reader is, on the toolbar's own edge.
+              An open conversation scrolls in its own pane and draws its own
+              (`chat/[sessionId]/page.tsx`). */}
+          {!isChatSession && (
+            <span aria-hidden="true" className="scroll-progress absolute inset-x-0 top-full" />
+          )}
         </header>
 
         <main className={`min-w-0 flex-1 ${isChatSession ? "flex min-h-0 flex-col" : ""}`}>
@@ -239,15 +247,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               at `measure-chat` instead, with a tighter gutter — see the
               `isChatSession` comment above. */}
           <div
+            // Keyed by section, not by path: moving between sections replays
+            // the settle-in, moving between two conversations does not (and
+            // does not remount the conversation page either).
+            key={destinationFor(pathname)?.href ?? "none"}
             className={
               isChatSession
-                ? "@container/content measure-chat mx-auto flex min-h-0 w-full flex-1 flex-col"
-                : "@container/content measure mx-auto w-full px-4 py-4 sm:px-6 sm:py-8"
+                ? "@container/content measure-chat animate-page-in mx-auto flex min-h-0 w-full flex-1 flex-col"
+                : "@container/content measure animate-page-in mx-auto w-full px-4 py-4 sm:px-6 sm:py-8"
             }
           >
             {children}
           </div>
         </main>
+        {!isChatSession && <BackToTop pane={contentColumn} resetKey={pathname} />}
       </div>
 
       {inspectorIsInline && inspectorPinned && !inspectorIsRail && (
@@ -391,6 +404,64 @@ function InspectorRail({ onExpand }: { onExpand: () => void }) {
   );
 }
 
+/** Past this much scrolling, the top of the page is worth a control. */
+const BACK_TO_TOP_AFTER_PX = 600;
+
+/**
+ * "Back to top" for a long page: it appears once the reader is well down the
+ * content column and takes them to the start of it. It sits in the column's
+ * own flow (`sticky`), so it scrolls with nothing and covers no toolbar.
+ *
+ * Focus goes with the scroll, to the first control in the toolbar. A control
+ * that moves the view and then disappears from under the keyboard has helped
+ * the eye and stranded everyone else.
+ */
+function BackToTop({
+  pane,
+  resetKey,
+}: {
+  pane: { current: HTMLDivElement | null };
+  resetKey: string | null;
+}) {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    const element = pane.current;
+    if (element === null) return;
+    const onScroll = () => setShow(element.scrollTop > BACK_TO_TOP_AFTER_PX);
+    onScroll();
+    element.addEventListener("scroll", onScroll, { passive: true });
+    return () => element.removeEventListener("scroll", onScroll);
+    // A new page starts at its own scroll position, so it is measured again.
+  }, [pane, resetKey]);
+
+  if (!show) return null;
+
+  return (
+    <div className="pointer-events-none sticky bottom-4 z-10 flex justify-end px-4">
+      <button
+        type="button"
+        onClick={() => {
+          const element = pane.current;
+          // jsdom has no layout, so `scrollTo` does not exist there.
+          element?.scrollTo?.({ top: 0, behavior: "smooth" });
+          // This button unmounts once the page is back at the top; the
+          // toolbar's first control is where a keyboard user lands instead.
+          element?.querySelector<HTMLElement>("header button")?.focus({ preventScroll: true });
+        }}
+        className={[
+          "nudge-up hit-target pointer-events-auto inline-flex items-center gap-2 rounded-full border border-separator",
+          "bg-bg-tertiary px-4 text-footnote font-semibold text-label shadow-md animate-fade-in-up",
+          "transition-colors duration-150 ease-standard hover:bg-fill-secondary",
+        ].join(" ")}
+      >
+        <ArrowUp className="size-4" strokeWidth={1.5} aria-hidden="true" />
+        Back to top
+      </button>
+    </div>
+  );
+}
+
 type ResizeHandleProps = {
   /** Accessible name — there is no visible label, only a cursor affordance. */
   label: string;
@@ -492,7 +563,7 @@ function Sheet({ side, title, open, onOpenChange, returnFocus, children }: Sheet
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-30 bg-label-quaternary" />
+        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-30 bg-label-quaternary" />
         <Dialog.Content
           aria-label={title}
           aria-describedby={undefined}
@@ -504,9 +575,10 @@ function Sheet({ side, title, open, onOpenChange, returnFocus, children }: Sheet
           className={[
             "workspace-sheet fixed inset-y-0 z-40 w-full overflow-y-auto bg-bg-secondary shadow-lg",
             side === "right" ? "max-w-md" : "max-w-sm",
+            // It slides from the edge it lives on (globals.css, `sheet-*`).
             side === "right"
-              ? "right-0 border-l border-separator"
-              : "left-0 border-r border-separator",
+              ? "sheet-right right-0 border-l border-separator"
+              : "sheet-left left-0 border-r border-separator",
           ].join(" ")}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>

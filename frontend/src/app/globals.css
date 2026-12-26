@@ -256,6 +256,11 @@
   --duration-fast:   150ms;  /* hover, focus, small state changes */
   --duration-normal: 250ms;  /* panels, sheets, disclosure */
   --duration-slow:   350ms;  /* full-screen transitions */
+  --duration-instant: 100ms; /* a press going down: felt, not watched */
+
+  /* The gap between one list row arriving and the next. Small enough that
+     eight rows are all in place inside --duration-slow. */
+  --stagger-step: 30ms;
 }
 
 /* Named keyframes for the handful of entrances below — a freshly-sent chat
@@ -287,6 +292,65 @@
 @keyframes dialog-content-in {
   from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
   to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes popover-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(4px); }
+}
+
+@keyframes dialog-content-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to   { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+}
+
+@keyframes dialog-overlay-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* A sheet enters from the edge it lives on and leaves through it. The exits
+   are their own keyframes rather than the entrance reversed: Radix's
+   `Presence` only waits for an exit when the animation *name* changes on
+   close, and a reversed animation keeps its name. */
+@keyframes sheet-in-left {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes sheet-out-left {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-100%); }
+}
+
+@keyframes sheet-in-right {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes sheet-out-right {
+  from { transform: translateX(0); }
+  to   { transform: translateX(100%); }
+}
+
+/* A loading shape: one band of light crossing it, left to right. */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to   { background-position: -50% 0; }
+}
+
+/* The caret at the end of an answer that is still being written. Stepped, the
+   way a text cursor blinks, not faded. */
+@keyframes caret-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* How far down a scrolling pane the reader is. Driven by a scroll timeline
+   (see `.scroll-progress`), so it has no duration of its own. */
+@keyframes scroll-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
 }
 
 /* --------------------------------------------------- 3. accessibility */
@@ -773,7 +837,7 @@
   }
 
   .popover-content[data-state="closed"] {
-    animation: popover-in var(--duration-fast) var(--ease-standard) reverse;
+    animation: popover-out var(--duration-fast) var(--ease-standard) forwards;
   }
 
   /* The command palette drops a few pixels into place under the toolbar. */
@@ -791,8 +855,10 @@
     animation: dialog-overlay-in var(--duration-fast) var(--ease-out);
   }
 
+  /* Exits fill forwards: Radix removes the node a frame after the animation
+     ends, and without the fill that frame shows it fully opaque again. */
   .dialog-overlay[data-state="closed"] {
-    animation: dialog-overlay-in var(--duration-fast) var(--ease-standard) reverse;
+    animation: dialog-overlay-out var(--duration-fast) var(--ease-standard) forwards;
   }
 
   .dialog-content {
@@ -800,7 +866,160 @@
   }
 
   .dialog-content[data-state="closed"] {
-    animation: dialog-content-in var(--duration-fast) var(--ease-standard) reverse;
+    animation: dialog-content-out var(--duration-fast) var(--ease-standard) forwards;
+  }
+
+  /* ------------------------------------------------------------ motion
+     Everything below follows DesignSystem §2.5: each motion says where a
+     thing came from or what it is doing, moves only opacity and transform,
+     runs on the motion tokens, and collapses under the reduced-motion block
+     at the end of this file. */
+
+  /* A button. The press goes down at once and settles back on the spring, so
+     the release is what is felt; the focus ring eases out to its offset rather
+     than appearing at it. */
+  .btn {
+    outline-offset: 0;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
+      outline-offset var(--duration-fast) var(--ease-out),
+      transform var(--duration-normal) var(--ease-spring);
+  }
+
+  .btn:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+    transition-duration:
+      var(--duration-fast), var(--duration-fast), var(--duration-fast),
+      var(--duration-fast), var(--duration-instant);
+  }
+
+  /* The one primary action in a view rises a pixel toward the pointer. Only
+     where there is a pointer that hovers: on touch, :hover sticks after a tap
+     and the button would stay raised. */
+  @media (hover: hover) and (pointer: fine) {
+    .btn-filled:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-filled:active {
+      transform: scale(0.97);
+      box-shadow: none;
+    }
+
+    /* An arrow inside a control leans the way the control will take you. */
+    .nudge-down svg,
+    .nudge-up svg {
+      transition: transform var(--duration-fast) var(--ease-out);
+    }
+
+    .nudge-down:hover svg {
+      transform: translateY(2px);
+    }
+
+    .nudge-up:hover svg {
+      transform: translateY(-2px);
+    }
+  }
+
+  /* A sheet (the navigation and the inspector below their inline widths). */
+  .sheet-overlay {
+    animation: dialog-overlay-in var(--duration-normal) var(--ease-out);
+  }
+
+  .sheet-overlay[data-state="closed"] {
+    animation: dialog-overlay-out var(--duration-fast) var(--ease-standard) forwards;
+  }
+
+  .sheet-left {
+    animation: sheet-in-left var(--duration-normal) var(--ease-out);
+  }
+
+  .sheet-left[data-state="closed"] {
+    animation: sheet-out-left var(--duration-fast) var(--ease-standard) forwards;
+  }
+
+  .sheet-right {
+    animation: sheet-in-right var(--duration-normal) var(--ease-out);
+  }
+
+  .sheet-right[data-state="closed"] {
+    animation: sheet-out-right var(--duration-fast) var(--ease-standard) forwards;
+  }
+
+  /* A section's content settling in after navigation. No fill: once it has
+     arrived it carries no transform, so nothing inside it is re-anchored. */
+  .animate-page-in {
+    animation: fade-in-up var(--duration-normal) var(--ease-out);
+  }
+
+  /* List rows arrive in reading order. Only the first eight are staggered; a
+     longer list should not make its reader wait for the bottom of it. */
+  .list-row {
+    animation: fade-in-up var(--duration-normal) var(--ease-out) backwards;
+  }
+
+  .list-row:nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
+  .list-row:nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
+  .list-row:nth-child(4) { animation-delay: calc(var(--stagger-step) * 3); }
+  .list-row:nth-child(5) { animation-delay: calc(var(--stagger-step) * 4); }
+  .list-row:nth-child(6) { animation-delay: calc(var(--stagger-step) * 5); }
+  .list-row:nth-child(7) { animation-delay: calc(var(--stagger-step) * 6); }
+  .list-row:nth-child(n + 8) { animation-delay: calc(var(--stagger-step) * 7); }
+
+  /* A loading shape. The band is the fill token laid over itself, so it is
+     lighter on paper and lighter on charcoal without naming a colour. */
+  .skeleton {
+    background-color: var(--fill-secondary);
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      var(--fill-secondary) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: shimmer calc(var(--duration-slow) * 4) var(--ease-standard) infinite;
+  }
+
+  /* The end of an answer that is still being written. */
+  .streaming-caret::after {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 1em;
+    margin-left: 0.15em;
+    vertical-align: text-bottom;
+    background-color: var(--accent);
+    animation: caret-blink calc(var(--duration-slow) * 3) steps(1, end) infinite;
+  }
+
+  /* How far through a scrolling pane the reader is: a hairline in the accent
+     that fills from the left. It reads the pane's own scroll position through
+     a scroll timeline, so there is no scroll listener and nothing on the main
+     thread; where timelines are not supported it is simply absent. A pane too
+     short to scroll has an inactive timeline and shows nothing. */
+  .scroll-progress {
+    display: none;
+    height: 2px;
+    background-color: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    pointer-events: none;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .scroll-progress {
+      display: block;
+      animation: scroll-progress linear both;
+      animation-timeline: scroll(nearest block);
+    }
   }
 }
 

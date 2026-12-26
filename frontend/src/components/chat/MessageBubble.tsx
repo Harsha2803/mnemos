@@ -101,8 +101,10 @@ export function MessageBubble(props: MessageBubbleProps) {
   return (
     <div
       id={`message-${message.id}`}
+      // What `MessageList`'s previous / next question controls look for.
+      data-turn={message.role === "user" ? "question" : undefined}
       className={[
-        "flex min-w-0 max-w-full flex-col",
+        "flex min-w-0 max-w-full scroll-mt-2 flex-col",
         // Only the user's own turn animates in: an assistant answer is swapped
         // for the server's copy (new id) when it finishes, and replaying an
         // entrance there would flash the text the reader is on.
@@ -180,7 +182,16 @@ function Answer({
                 key={index}
                 className="grid min-w-0 grid-cols-1 gap-x-6 @[46rem]/transcript:grid-cols-[minmax(0,36rem)_13rem]"
               >
-                <p className="min-w-0 whitespace-pre-wrap font-serif text-reading leading-relaxed text-label">
+                <p
+                  className={[
+                    "min-w-0 whitespace-pre-wrap font-serif text-reading leading-relaxed text-label",
+                    // The caret sits where the next word will land: the end of
+                    // the last paragraph, and only while it is being written.
+                    message.streaming === true && index === paragraphs.length - 1 ? "streaming-caret" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
                   {renderParagraph(paragraph, citations, {
                     messageId: message.id,
                     onActivate: onCitationClick === undefined ? undefined : activate,

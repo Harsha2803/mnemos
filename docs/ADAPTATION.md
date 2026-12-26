@@ -1633,6 +1633,10 @@ explicitly reopens scope — as happened for `C3` on 2026-08-22 (TRACKER §5).
   check out with LF everywhere (`.gitattributes`), and the Makefile picks `.venv/Scripts`
   and `py -3.12` there. Only the non-container gates run on that machine; TRACKER's
   2026-12-26 dated note lists what was and was not verified.
+- **The motion and scrolling layer (2026-12-26, branch `feat/ui-motion`) is frontend only**
+  and leaves the 2026-10-22 identity as it was. DesignSystem §2.5 lists each motion with
+  what it is for; TRACKER §5 lists what was verified (tests, build) and what was not (any
+  screen behind sign-in, the screenshot gallery, Playwright).
 - **Every branch gets a PR when it is created**, so no branch is lost track of. Push and
   open it as soon as the branch has its first commit, in draft if the work is unfinished.
 - **A completed task closes its repository lifecycle.** After verification and green CI,

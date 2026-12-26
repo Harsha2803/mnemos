@@ -261,6 +261,39 @@ describe("the three-column shell", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("test_each_sheet_slides_from_the_edge_it_lives_on", async () => {
+    viewport(600);
+    renderShell();
+
+    await userEvent.click(screen.getByRole("button", { name: "Show navigation" }));
+    expect(screen.getByRole("dialog", { name: "Workspace" })).toHaveClass("sheet-left");
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show context inspector" }));
+    expect(screen.getByRole("dialog", { name: "Context inspector" })).toHaveClass("sheet-right");
+  });
+
+  it("test_back_to_top_appears_only_well_down_a_long_page_and_returns_focus_to_the_toolbar", async () => {
+    viewport(1440);
+    renderShell();
+    const column = screen.getByRole("main").parentElement as HTMLElement;
+    const scrollTo = vi.fn();
+    column.scrollTo = scrollTo;
+
+    expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
+
+    column.scrollTop = 200;
+    fireEvent.scroll(column);
+    expect(screen.queryByRole("button", { name: "Back to top" })).toBeNull();
+
+    column.scrollTop = 900;
+    fireEvent.scroll(column);
+    await userEvent.click(screen.getByRole("button", { name: "Back to top" }));
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+    expect(screen.getByRole("button", { name: "Hide navigation" })).toHaveFocus();
+  });
+
   it("mobile navigation closes by touch and returns focus to its opener", async () => {
     viewport(320);
     renderShell();

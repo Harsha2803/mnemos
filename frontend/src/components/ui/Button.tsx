@@ -35,7 +35,10 @@ export function Button({
         // control at once, so a future icon button cannot quietly opt out.
         "hit-target inline-flex cursor-pointer items-center justify-center gap-2",
         "rounded-md px-4 text-callout font-semibold",
-        "transition-[background-color,color,transform] duration-150 ease-standard active:scale-[0.97]",
+        // `btn` is the motion every rank shares (globals.css): the press, the
+        // spring back, the focus ring easing out. Only `filled` lifts on hover.
+        "btn",
+        rank === "filled" ? "btn-filled" : "",
         "disabled:pointer-events-none disabled:opacity-40",
         RANK_CLASSES[rank],
         className,

@@ -15,11 +15,12 @@ export type SkeletonProps = {
  *
  * Never a centred spinner over a blank region — a spinner throws away the
  * layout information the user is about to need, and then the content arrives
- * and everything jumps (DesignSystem §4). `animate-pulse` collapses under
- * `prefers-reduced-motion` through the global block in `globals.css`.
+ * and everything jumps (DesignSystem §4). `skeleton` (globals.css) is the
+ * fill plus one band of light crossing it; under `prefers-reduced-motion` the
+ * global block stops the band and the shape stays.
  */
 export function Skeleton({ label, className = "" }: SkeletonProps) {
-  const shared = ["animate-pulse rounded-md bg-fill-secondary", className]
+  const shared = ["skeleton rounded-md", className]
     .filter(Boolean)
     .join(" ");
 

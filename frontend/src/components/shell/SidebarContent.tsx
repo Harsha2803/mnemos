@@ -58,7 +58,10 @@ export function SidebarContent({
                     "hover:bg-fill-tertiary hover:text-label",
                     "aria-[current=page]:font-semibold aria-[current=page]:text-label",
                     "before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-full",
-                    "before:bg-transparent aria-[current=page]:before:bg-rubric",
+                    // The rule is always there and grows from its centre when
+                    // the section becomes current, rather than switching on.
+                    "before:scale-y-0 before:bg-rubric before:transition-transform before:duration-250 before:ease-out",
+                    "aria-[current=page]:before:scale-y-100",
                   ].join(" ")}
                 >
                   {label}
@@ -69,7 +72,7 @@ export function SidebarContent({
         })}
       </ul>
 
-      <div className={mobile ? "flex-1" : "-mx-1 min-h-0 flex-1 overflow-y-auto px-1"}>
+      <div className={mobile ? "flex-1" : "scrollbar-thin -mx-1 min-h-0 flex-1 overflow-y-auto px-1"}>
         <ChatSessionList />
       </div>
 
