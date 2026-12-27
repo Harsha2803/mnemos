@@ -4,7 +4,10 @@
 > self-contained: architecture, the capability inventory, schema, milestones, and current
 > state. [`TRACKER.md`](../TRACKER.md) holds live task status; this holds the design.
 
-**Last updated:** 2026-10-22 — an owner-authorized **UI revamp** is complete (§8, first
+**Last updated:** 2026-12-27 — maintenance only, no milestone moves: the motion layer
+(PR #44) was verified in Chromium, Docker-less backend runs skip instead of erroring, and
+TRACKER's dated notes before 2026-10-22 moved to [`TRACKER-archive.md`](TRACKER-archive.md)
+(§10). Before that, 2026-10-22 — an owner-authorized **UI revamp** is complete (§8, first
 entry): Mnemos's own visual identity, in seven PRs (#36 to #42), frontend only; the
 benchmark and every backend path are untouched. Nothing in the milestone ledger (§7)
 moves: `D1` and `C3` are done, `B4`, `C1`, `C2` stay deliberately deferred. Earlier: `C3` —
@@ -491,7 +494,7 @@ bind-mounts `./logs`; a new one-shot `logs-init` service (same shape as `minio-i
 and Docker would otherwise auto-create it owned by root. `logs/`/`*.log` were already
 gitignored. Full detail, including a `cache_logger_on_first_use` correctness bug this
 surfaced in `configure_logging` itself, is in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-16.
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-16.
 
 ### Product polish — seven frontend UI fixes (2026-08-16, not a milestone)
 
@@ -510,7 +513,7 @@ retitling itself from its first message with no reload, inline rename, delete-th
 session navigating back to `/chat`, the sidebar resize handle and collapse toggle, and a
 real 26 MB file being refused client-side alongside a small file that uploaded
 successfully. Full detail and evidence is in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-16.
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-16.
 
 ### Product polish — hover-marquee titles + a motion pass (2026-08-16, not a milestone)
 
@@ -524,7 +527,7 @@ in with a fade+rise; a freshly-sent chat message does too, but its assistant rep
 deliberately does not (it already arrives token by token, and its `id` swap on stream
 completion would replay a mount animation a second time). All of it opacity/transform
 only, so it collapses under `prefers-reduced-motion` for free. Full detail is in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-16 (later still).
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-16 (later still).
 
 ### Product polish — chat transcript scrollbar (2026-08-16, not a milestone)
 
@@ -536,7 +539,7 @@ OS scrollbar — the shape ChatGPT's transcript scrollbar uses. Token-driven, so
 light/dark like everything else; applied to the one pane the request named, not globally.
 Live-verified in both themes. Full detail, including a note on the shared-compose-project
 side effect this session's verification pass had on the concurrent `B1` session, is in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-16 (later).
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-16 (later).
 
 ### F0 — app shell ✅
 
@@ -1240,7 +1243,7 @@ list with a real SSRF deny-list and DNS-rebinding-safe address pinning in
 pre-existing migration bugs found and fixed (`0004`/`0006` importing the live
 `ORG_SCOPED_TABLES` instead of a frozen copy — harmless until a new org-scoped table was
 added, which `content_source` now is) and the trust-tier reconciliation deliverable 4
-needs, is in [TRACKER's dated note](../TRACKER.md) for 2026-08-15 (evening).
+needs, is in [TRACKER's dated note](TRACKER-archive.md) for 2026-08-15 (evening).
 
 Deliverable 2, the `EventBus` port + Redis Streams adapter, is also built, same branch.
 `platform/events/port.py`'s `EventBus` (`publish`/`ensure_group`/`read_group`/`ack`) and
@@ -1255,7 +1258,7 @@ browser — is now resolved: deliverable 4's worker will publish to *both* this 
 (durable) and the existing pub/sub channel the realtime gateway already relays (live),
 so the gateway needs no new code for `B1`; a consumer-group reader inside the gateway
 itself (replay-on-reconnect) is left for `B2`. Full detail is in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-15 (night).
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-15 (night).
 
 Deliverable 3, the realtime gateway's JWT-validated WS handshake and org-derived channel
 scoping, is also built, same branch. `entrypoints/realtime/main.py`'s `/ws/{channel}` now
@@ -1271,7 +1274,7 @@ into the WS URL, is refused before `accept()`, proved against a real Redis
 (`tests/test_realtime_auth.py`, 12 tests) and live-verified against the running compose
 stack. Deliverable 4's worker must publish to exactly `f"mnemos:org:{org_id}:ingestion"`
 for the gateway to relay it — that channel-naming contract is deliverable 3's, recorded in
-[TRACKER's dated note](../TRACKER.md) for 2026-08-16, which has the full detail.
+[TRACKER's dated note](TRACKER-archive.md) for 2026-08-16, which has the full detail.
 
 Deliverable 4, the worker's first real job-processing path, is also built, same branch.
 `entrypoints/worker/main.py`'s poll loop claims one `queued` `ingest_job` at a time
@@ -1298,7 +1301,7 @@ second of "two callers, ever" (the first is bootstrap), exactly the shape of pro
 exists for: a query that is legitimately cross-tenant, not a query that forgot to scope
 itself. The worker's own claim uses the same escape hatch for the same reason. Full
 detail, including the regression test and the live verification against the rebuilt
-compose stack, is in [TRACKER's dated note](../TRACKER.md) for 2026-08-16 (the deliverable
+compose stack, is in [TRACKER's dated note](TRACKER-archive.md) for 2026-08-16 (the deliverable
 4 entry, above deliverable 3's own same-dated note).
 
 Deliverable 5 — the sources UI — is done (2026-08-17). `entrypoints/api/routers/connectors.py`
@@ -1560,7 +1563,7 @@ unfinished committed work. Concretely, and stated plainly because the gap betwee
   the JWT-validated ingestion WebSocket, `entrypoints/worker/main.py` owns the real
   claim-and-process loop, and `entrypoints/api/routers/connectors.py` +
   `frontend/src/app/(app)/sources/` make the flow usable from the app. Full evidence is in
-  [TRACKER's 2026-08-17 dated note](../TRACKER.md).
+  [TRACKER's 2026-08-17 dated note](TRACKER-archive.md).
 - **`B2` is done.** Connector ingestion jobs heartbeat, retry with backoff, expose richer
   status/progress history, surface stuck leases, hydrate recent job state after reload, and
   show per-job progress in Sources. Full evidence is in TRACKER's 2026-08-17 B2 note.
@@ -1633,10 +1636,19 @@ explicitly reopens scope — as happened for `C3` on 2026-08-22 (TRACKER §5).
   check out with LF everywhere (`.gitattributes`), and the Makefile picks `.venv/Scripts`
   and `py -3.12` there. Only the non-container gates run on that machine; TRACKER's
   2026-12-26 dated note lists what was and was not verified.
-- **The motion and scrolling layer (2026-12-26, branch `feat/ui-motion`) is frontend only**
-  and leaves the 2026-10-22 identity as it was. DesignSystem §2.5 lists each motion with
-  what it is for; TRACKER §5 lists what was verified (tests, build) and what was not (any
-  screen behind sign-in, the screenshot gallery, Playwright).
+- **The motion and scrolling layer (2026-12-26, PR #44, merged) is frontend only** and
+  leaves the 2026-10-22 identity as it was. DesignSystem §2.5 lists each motion with what
+  it is for. It was measured in Chromium on 2026-12-27 against fixture responses, and
+  `docs/screens/` was regenerated; TRACKER §3 has the numbers and what was not checked
+  (other browsers, a physical phone, a real API).
+- **Backend tests that need a container say so (2026-12-27).** They carry a `docker`
+  marker added at collection; without a daemon they skip with a reason, and in CI
+  (`CI=true`) or with `MNEMOS_REQUIRE_DOCKER=1` a missing daemon fails the run.
+  `make test-fast` is `pytest -m "not docker"`. `make web-api` regenerates the frontend's
+  API types from the FastAPI app object with no stack running.
+- **TRACKER's older dated notes live in [`TRACKER-archive.md`](TRACKER-archive.md)**,
+  verbatim. References in this file to a TRACKER dated note from 2026-09-26 or earlier
+  mean that file.
 - **Every branch gets a PR when it is created**, so no branch is lost track of. Push and
   open it as soon as the branch has its first commit, in draft if the work is unfinished.
 - **A completed task closes its repository lifecycle.** After verification and green CI,

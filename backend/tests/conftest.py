@@ -11,6 +11,14 @@ The container is session-scoped because starting it costs ~15s and the tests tha
 use it are read-mostly. It is a synchronous fixture that drives async setup
 through `asyncio.run`, rather than a session-scoped async fixture, so it does not
 have to share an event loop with the function-scoped tests that consume it.
+
+Both containers need a Docker daemon. On a machine without one (the Windows
+laptop, TRACKER.md) every test that asks for `postgres` or `redis_url` is
+skipped with that reason, instead of erroring 138 times from inside
+testcontainers. In CI, or with `MNEMOS_REQUIRE_DOCKER=1`, a missing daemon is a
+failure: a skip there would be a green check that tested nothing. The same tests
+carry the `docker` marker (added at collection, from the fixtures they use), so
+`make test-fast` deselects them by what they need and not by a list of files.
 """
 
 from __future__ import annotations
@@ -24,7 +32,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import asyncpg
+import docker
 import pytest
+from docker.errors import DockerException
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
@@ -161,8 +171,59 @@ def _run_migrations(owner_url: str) -> None:
         pytest.fail(f"alembic upgrade head failed:\n{result.stdout}\n{result.stderr}")
 
 
+# The fixtures that start a container. A test that uses either, directly or
+# through another fixture, needs Docker.
+DOCKER_FIXTURES = frozenset({"postgres", "redis_url"})
+
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark every test that needs a container, from the fixtures it asks for.
+
+    `fixturenames` is the transitive closure, so a test that reaches `postgres`
+    through three other fixtures is marked too. Nothing has to remember to add
+    a new test file to a list.
+    """
+    for item in items:
+        if DOCKER_FIXTURES.intersection(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.docker)
+
+
+def _docker_is_required() -> bool:
+    """Where a missing daemon must fail the run instead of skipping tests."""
+    return (
+        os.environ.get("CI", "").lower() in _TRUTHY
+        or os.environ.get("MNEMOS_REQUIRE_DOCKER", "").lower() in _TRUTHY
+    )
+
+
 @pytest.fixture(scope="session")
-def postgres() -> Iterator[Postgres]:
+def docker_daemon() -> None:
+    """Skip (or, in CI, fail) once, with one clear reason, when Docker is absent.
+
+    Session-scoped: pytest caches the outcome, so the daemon is asked once and
+    every dependent test reports the same sentence.
+    """
+    try:
+        client = docker.from_env()
+        try:
+            client.ping()
+        finally:
+            client.close()
+    except DockerException as exc:
+        reason = (
+            "Docker is not reachable, and this test needs a real Postgres or Redis "
+            f"container ({type(exc).__name__}). Start Docker to run it; "
+            "`make test-fast` runs only the tests that need no container."
+        )
+        if _docker_is_required():
+            pytest.fail(reason, pytrace=False)
+        pytest.skip(reason)
+
+
+@pytest.fixture(scope="session")
+def postgres(docker_daemon: None) -> Iterator[Postgres]:
     container = PostgresContainer(
         "pgvector/pgvector:pg16",
         username=OWNER_USER,
@@ -183,7 +244,7 @@ def postgres() -> Iterator[Postgres]:
 
 
 @pytest.fixture(scope="session")
-def redis_url() -> Iterator[str]:
+def redis_url(docker_daemon: None) -> Iterator[str]:
     """A real Redis, for the same reason `postgres` above is real: consumer-
     group durability (`platform/events/redis_streams.py`) is a property of
     actual Redis Streams, and a fake would only prove the fake is durable."""

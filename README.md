@@ -362,14 +362,16 @@ Run the gates the way CI does:
 ```bash
 cd backend  && ../.venv/bin/python -m pytest      # 504 passed (needs Docker + Keycloak)
 cd frontend && npm ci && npm run lint && npx tsc --noEmit && npm run test && npm run build
-                                                   # 162 passed
+                                                   # 172 passed
 ```
 
 **On Windows without Docker** the venv lives in `.venv\Scripts`, and the Makefile accounts
 for that: `make install`, `make lint`, `make types`, `make test-fast` and the `web-*`
-targets work from PowerShell with Python 3.12 and Node 22 installed. Every backend test
-that needs Postgres or Redis errors without a Docker daemon, so only the non-container
-tests are meaningful there; `make help`, `wait` and `clean` need a POSIX shell.
+targets work from PowerShell with Python 3.12 and Node 22 installed. `make test-fast` runs
+the tests that start no container; plain `pytest` also works and skips the ones that need
+Postgres or Redis, saying why (in CI a missing Docker daemon is a failure, never a skip).
+`make web-api` regenerates the frontend's API types from the backend code with no stack
+running. `make help`, `wait` and `clean` need a POSIX shell.
 
 Critical-path browser coverage — auth, routed chat, RAG/citations, guarded NL2SQL, live
 connector ingestion, MCP approval, the Bundle inspector, conversation organization, and

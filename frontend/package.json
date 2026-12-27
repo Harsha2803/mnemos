@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "generate:api": "openapi-typescript ${MNEMOS_OPENAPI_URL:-http://localhost:8000/openapi.json} --output src/lib/api/schema.ts",
+    "generate:api": "node scripts/generate-api.mjs",
     "test:responsive": "playwright test --config=playwright.responsive.config.ts",
     "screens": "playwright test --config=playwright.screens.config.ts"
   },
