@@ -1,3 +1,14 @@
+Maintenance note — 2026-12-27
+
+PR #44 (motion layer) is merged. Playwright's Chromium is now installed on the Windows
+laptop, so the motion layer was checked in a real browser (nothing needed changing; TRACKER
+§3 has the measurements) and docs/screens/ is regenerated. Branch chore/windows-dev-followups:
+backend tests that need Docker skip with a reason when there is no daemon and fail in CI;
+`make test-fast` is `pytest -m "not docker"` (341 passed, 3 skipped, 160 deselected);
+`npm run generate:api` works on Windows and `make web-api` needs no stack; TRACKER's dated
+notes before 2026-10-22 moved to docs/TRACKER-archive.md. Still unverified here for want of
+Docker: the 160 container tests, alembic check, the Compose stack and the e2e/ suites.
+
 Maintenance note — 2026-12-26
 
 Development moved to a Windows 11 laptop with no Docker and no WSL (TRACKER dated note

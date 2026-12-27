@@ -103,3 +103,6 @@ addopts = "-q --strict-markers"
 testpaths = ["tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
+markers = [
+    "docker: needs a Docker daemon (a Postgres or Redis container). Added automatically in tests/conftest.py; deselect with -m \"not docker\".",
+]

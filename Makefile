@@ -28,7 +28,7 @@ PIP := $(PY) -m pip
 .DEFAULT_GOAL := help
 .PHONY: help venv install install-neural lock lock-upgrade up wait down logs ps rebuild bootstrap demo-seed \
         doctor migrate migrate-down check test test-fast lint types web-install web-dev \
-        web-test web-build bench ask clean
+        web-test web-api web-build bench ask clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -128,14 +128,16 @@ check: ## Fail if the models and the migrations have drifted
 # These four are what CI runs (.github/workflows/ci.yml). Run them before you
 # push and the pull request will not be the place you find out.
 
+# Tests that start a container carry the `docker` marker, added at collection from
+# the fixtures they use (backend/tests/conftest.py), so `test-fast` cannot go stale
+# the way a list of files did. Without a Docker daemon `test` skips those tests and
+# says why; in CI, or with MNEMOS_REQUIRE_DOCKER=1, a missing daemon fails the run.
+
 test: ## Full backend suite (needs Docker: testcontainers + a live Keycloak)
 	cd backend && $(SUBBIN)/python -m pytest
 
-test-fast: ## Backend suite minus the containerised suites
-	cd backend && $(SUBBIN)/python -m pytest \
-	  --ignore=tests/test_tenant_isolation.py \
-	  --ignore=tests/test_bootstrap.py \
-	  --ignore=tests/test_session_store.py
+test-fast: ## Backend tests that need no container (no Docker required)
+	cd backend && $(SUBBIN)/python -m pytest -m "not docker"
 
 lint: ## Lint and format-check. _v1/ is quarantined until it is ported (A2/C4).
 	cd backend && $(SUBBIN)/ruff check . --exclude src/mnemos/_v1
@@ -157,6 +159,13 @@ web-dev: ## Run the Next.js dev server outside the container
 
 web-test: ## Vitest + Testing Library
 	cd frontend && npm run test
+
+# The OpenAPI document comes from the FastAPI app object, which builds without a
+# database, so this needs neither Docker nor a running API. `npm run generate:api`
+# in ./frontend does the same from a live API (MNEMOS_OPENAPI_URL, default :8000).
+web-api: ## Regenerate frontend/src/lib/api/schema.ts from the backend code
+	cd backend && $(SUBBIN)/python -c "import json; from mnemos.entrypoints.api.main import app; print(json.dumps(app.openapi()))" > ../frontend/openapi.local.json
+	cd frontend && node scripts/generate-api.mjs openapi.local.json
 
 web-build: ## Lint, typecheck and production build — the frontend half of CI
 	cd frontend && npm run lint && npx tsc --noEmit && npm run build
